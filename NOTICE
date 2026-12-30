@@ -1,0 +1,54 @@
+BucketBracket
+Copyright 2026 Nick Oak
+
+Software
+
+PolyForm Noncommercial License 1.0.0 applies to the original software in
+the Go and Lean files, the original configuration (.gitignore, go.mod,
+formal/lakefile.toml, formal/lake-manifest.json and formal/lean-toolchain),
+the original example fixtures and code snippets wherever they appear.
+See LICENSE for the full terms.
+
+This software is source-available. Permitted purposes include any
+noncommercial purpose and use by any charitable organization, educational
+institution, public research organization, public safety or health
+organization, environmental protection organization, or government
+institution, regardless of the source of funding or obligations resulting
+from the funding.
+
+When distributing software, pass on the terms or their URL and any
+Required Notice lines supplied by the licensor. The patent license covers
+claims the licensor can license or becomes able to license that you would
+infringe by using the software. The Patent Defense clause applies.
+
+For a separate commercial software license, open a non-confidential request
+to connect at https://github.com/btw-research/bucketbracket/issues.
+Keep private information out of the public issue.
+
+Exposition
+
+Original writing and figures in README.md, AGENTS.md, METHOD.md and formal/README.md
+are available under Creative Commons Attribution 4.0 International
+(CC BY 4.0). You may share and adapt them, including commercially.
+Credit Nick Oak, retain the supplied attribution and license information,
+link to the source and license, and indicate any changes. Code snippets
+remain under the software terms above.
+
+Source  https://github.com/btw-research/bucketbracket
+Terms   https://creativecommons.org/licenses/by/4.0/
+
+Prior work and dependencies
+
+These grants cover only rights held by the licensor. References and
+third-party materials retain their existing rights and terms. METHOD.md
+credits prior work on moment inequalities, ordered selection and rounding.
+
+The worked measurement in examples/hidden.jsonl and its discussion and
+tests use aggregate counter values observed from Grafana on the public
+Prometheus demo site on 20 December 2026. See METHOD.md for provenance.
+The licensor claims no rights in the underlying measurements.
+
+Go and its standard library, Lean, Lake, mathlib and the dependencies
+identified by formal/lake-manifest.json retain their own licenses.
+The repository contains dependency references, with no bundled copies
+of those packages.

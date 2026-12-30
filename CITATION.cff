@@ -1,0 +1,10 @@
+cff-version: 1.2.0
+message: "Please cite BucketBracket and include the revision you used."
+type: software
+title: "BucketBracket"
+authors:
+  - family-names: Oak
+    given-names: Nick
+repository-code: "https://github.com/btw-research/bucketbracket"
+abstract: "Bounds on threshold counts and empirical nearest ranks from cumulative latency histograms, with a Go library, an offline command and Lean proofs of the interval model."
+license-url: "https://polyformproject.org/licenses/noncommercial/1.0.0"

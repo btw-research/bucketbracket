@@ -1,0 +1,6 @@
+/bucketbracket
+/bucketbracket.exe
+/formal/.lake/
+*.test
+/coverage.out
+.DS_Store
