@@ -24,5 +24,7 @@ open BucketBracket
 #print axioms tree_bound
 #print axioms reported_interval
 #print axioms since
+#print axioms increment_interval
+#print axioms block_interval
 #print axioms rank_lower
 #print axioms rank_upper

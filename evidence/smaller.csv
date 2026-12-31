@@ -1,0 +1,15 @@
+source,series,cut,place,occupancy,truth,linear,share,buckets,sum_only,intersection,joint,stress,singleton
+local,1,1,first,both,PPPF,FFFF,FFFF,???F,????,???F,P??F,P??F,0
+local,1,2,inside,both,PPPF,PPPF,PPPF,PPP?,P???,PPP?,PPP?,PPP?,0
+local,1,3,inside,both,PPPP,PPPP,PPPP,PPP?,PP??,PPP?,PPP?,PPP?,0
+local,1,4,inside,both,PPPP,PPPP,PPPP,PPPP,PP??,PPPP,PPPP,PPPP,0
+local,1,5,last,one,PPPP,PPPP,PPPP,PPPP,PPP?,PPPP,PPPP,PPPP,0
+local,2,1,first,one,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,0
+local,2,2,inside,one,FFFF,FFFF,FFFF,????,????,????,????,????,0
+local,2,3,last,one,PPPP,FFFF,FFFF,????,????,????,????,????,0
+local,3,1,first,one,PPPP,FFFF,FFFF,????,PPPP,PPPP,PPPP,PPPP,1
+local,3,2,last,empty,PPPP,PPPP,PPPP,PPPP,PPPP,PPPP,PPPP,PPPP,1
+local,4,1,first,both,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,FFFF,0
+local,4,2,last,both,FFFF,FFFF,FFFF,????,????,????,FFFF,FFFF,0
+local,5,1,first,one,FFFF,FFFF,FFFF,????,FFFF,FFFF,FFFF,FFFF,1
+local,5,2,last,one,PPPP,FFFF,FFFF,????,PPPP,PPPP,PPPP,????,1

@@ -156,6 +156,68 @@ func TestWindow(t *testing.T) {
 	}
 }
 
+func TestMatrixTimestampAlignment(t *testing.T) {
+	args := []string{"-matrix", "d", "-at", "1", "-sum", "binary64"}
+	var d response
+	if err := json.Unmarshal([]byte(matrix), &d); err != nil {
+		t.Fatal(err)
+	}
+	for i, stamps := range [][3]string{
+		{"0.0", "15", "3e1"},           // count
+		{"0", "15.0", "30.0"},          // sum
+		{"0E+999", "1.5e1", "30"},      // +Inf
+		{"0e-999", "150e-1", "300e-1"}, // finite bucket
+	} {
+		for j, stamp := range stamps {
+			d.Data.Result[i].Values[j][0] = json.RawMessage(stamp)
+		}
+	}
+	encode := func() string {
+		t.Helper()
+		raw, err := json.Marshal(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(raw)
+	}
+	r := cli(t, encode(), args...)
+	if r.Start != "0.0" || r.End != "3e1" || *r.Range != (bb.Range{Min: 1, Max: 1, Count: 2}) {
+		t.Fatal(r)
+	}
+	pooled := cli(t, encode(), append(args, "-pool")...)
+	if len(pooled.Sources) != 1 || pooled.Sources[0].Start != r.Start || pooled.Sources[0].End != r.End {
+		t.Fatal(pooled)
+	}
+
+	for _, s := range d.Data.Result {
+		first, middle := s.Values[0][0], s.Values[1][0]
+		// These round to zero or equal zero but violate the decimal grammar or limits.
+		for _, bad := range []string{"-0", "1e-999", "0e0000", "0." + strings.Repeat("0", 63)} {
+			s.Values[0][0] = json.RawMessage(bad)
+			reject(t, encode(), args...)
+		}
+		s.Values[0][0] = first
+		for _, bad := range []string{`"15"`, "null", "15.00000000000000001"} {
+			s.Values[1][0] = json.RawMessage(bad)
+			input := encode()
+			reject(t, input, args...)
+			if s.Labels["__name__"] == "d_sum" {
+				cli(t, input, "-matrix", "d", "-at", "1")
+			}
+		}
+		s.Values[1][0] = middle
+	}
+}
+
+func TestMatrixTimestampOrder(t *testing.T) {
+	// Change every series together so alignment cannot mask an ordering error.
+	args := []string{"-matrix", "d", "-at", "1", "-sum", "binary64"}
+	cli(t, strings.ReplaceAll(matrix, "2.001", "1.00000000000000001"), args...)
+	for _, stamp := range []string{"1.0", "10e-1", "0.99999999999999999"} {
+		reject(t, strings.ReplaceAll(matrix, "2.001", stamp), args...)
+	}
+}
+
 func TestMatrixLengthPreflight(t *testing.T) {
 	for _, index := range []int{1, 2, 3} { // sum, +Inf, finite bucket
 		var d response
@@ -189,6 +251,20 @@ func TestCounter(t *testing.T) {
 		if e != nil || n != want {
 			t.Fatal(s, n, e)
 		}
+	}
+}
+
+func TestNullUpper(t *testing.T) {
+	// Counts alone leave the last rank unbounded. With a measured
+	// total its upper endpoint can be finite but too large for float64.
+	input := strings.Replace(fixture(t, "ambiguous.jsonl"), "1.5", "1.7976931348623157e308", 1)
+	free := cli(t, input, "-quantile", "-goal", "1").Rank
+	if free.Count != 2 || free.Upper != nil || free.ExactUpper != nil {
+		t.Fatal(free)
+	}
+	finite := cli(t, input, "-quantile", "-goal", "1", "-sum", "binary64").Rank
+	if finite.Count != 2 || finite.Upper != nil || finite.ExactUpper == nil {
+		t.Fatal(finite)
 	}
 }
 
@@ -234,4 +310,38 @@ func TestPooled(t *testing.T) {
 		t.Fatal(out)
 	}
 	reject(t, fixture(t, "hidden.jsonl"), "-pool", "-at", "0")
+}
+func TestCounterSumAndCutoff(t *testing.T) {
+	history := `{"status":"success","data":{"resultType":"matrix","result":[
+		{"metric":{"__name__":"d_count"},"values":[[1,"1"],[2,"2"]]},
+		{"metric":{"__name__":"d_sum"},"values":[[1,"1"],[2,"0.9999999999999999"]]}
+	]}}`
+	reject(t, history, "-matrix", "d", "-at", "0", "-sum", "binary64")
+	cli(t, history, "-matrix", "d", "-at", "0")
+	row := `{"bounds":["+Inf"],"cumulative":[1],"count":1,"sum_text":"1"}`
+	for cut, want := range map[string]bb.Verdict{"0.99999999999999999": bb.Pass, "0.9999999999999999": bb.Fail} {
+		if got := cli(t, row, "-at", cut, "-goal", "1", "-sum", "binary64"); got.Verdict != want {
+			t.Fatal(cut, got)
+		}
+	}
+}
+func TestUnambiguousFields(t *testing.T) {
+	input := `{"bounds":["1","+Inf"],"cumulative":[0,10],"count":10}`
+	args := []string{"-at", "1", "-goal", "1"}
+	if cli(t, input, args...).Verdict != bb.Fail {
+		t.Fatal("baseline must fail")
+	}
+	for _, field := range []string{"Cumulative", "cumulative", `cumul\u0061tive`} {
+		reject(t, input[:len(input)-1]+`,"`+field+`":[10,10]}`, args...)
+	}
+	reject(t, `{"bounds":["+Inf"],"count":1,"cumulative":[1],"sum_text":"2","SUM_TEXT":"1"}`, "-at", "1", "-sum", "binary64")
+	reject(t, strings.Replace(matrix, `"values":`, `"Values":`, 1), "-matrix", "d", "-at", "1")
+	reject(t, strings.Replace(matrix, `"group":"a"`, `"group":"b","group":"a"`, 1), "-matrix", "d", "-at", "1")
+	reject(t, strings.ReplaceAll(matrix, `"group":"a"`, `"group":null`), "-matrix", "d", "-at", "1")
+	// Metric labels are user-defined and case sensitive.
+	labels := strings.ReplaceAll(matrix, `"group":"a"`, `"group":"a","Group":"b","COUNT":"x"`)
+	r := cli(t, labels, "-matrix", "d", "-at", "1")
+	if r.Labels["Group"] != "b" || r.Labels["group"] != "a" || r.Labels["COUNT"] != "x" {
+		t.Fatal(r)
+	}
 }

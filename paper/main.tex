@@ -1,0 +1,372 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage[letterpaper,left=1.06in,right=1.06in,top=.92in,bottom=.93in]{geometry}
+\usepackage{amsmath,amsthm,amssymb,booktabs,tikz}
+\definecolor{ink}{HTML}{143244}
+\definecolor{sea}{HTML}{006A63}
+\definecolor{light}{HTML}{DDF1EC}
+\definecolor{rust}{HTML}{A43415}
+\usepackage[colorlinks=true,linkcolor=sea,citecolor=sea,urlcolor=sea]{hyperref}
+\hypersetup{pdfauthor={Nick Oak},pdftitle={Was the service fast enough? Bounds from cumulative histograms}}
+\hypersetup{pdfsubject={BucketBracket technical note, CC BY 4.0}}
+\pdfinfoomitdate=1
+\pdftrailerid{}
+\pdfsuppressptexinfo=15
+\input{glyphtounicode}
+\pdfgentounicode=1
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newcommand{\panel}[1]{\par\medskip\noindent{\bfseries\color{ink}#1}\quad}
+\newcommand{\head}[1]{\noindent{\LARGE\bfseries\color{ink}#1}\par\medskip}
+\newcommand{\bq}{\textsc{BucketBracket}}
+\newcommand{\file}[1]{{\small\texttt{#1}}}
+\newcommand{\tagline}[1]{\noindent\textsf{\color{sea}\small\bfseries BUCKETBRACKET\quad / \quad #1}\par\bigskip}
+\newcommand{\doi}[2]{\href{https://doi.org/#1}{#2}}
+\setlength{\emergencystretch}{1.5em}
+\begin{document}
+
+\tagline{TECHNICAL NOTE \hfill DECEMBER 2026}
+{\noindent\fontsize{26}{30}\selectfont\bfseries\color{ink} Was the service fast enough?\par}
+\medskip
+{\noindent\large Bounds from the cumulative histograms we already store\par}
+\medskip
+\noindent Nick Oak \quad\textcolor{sea}{\textbullet}\quad Independent research with OpenAI Codex
+
+
+\begin{abstract}
+A service owner wants to check a latency goal after individual measurements
+have gone. The histogram lacks a bucket at the deadline. We give sharp
+bounds on the number of successes from the remaining buckets and an interval
+for total duration. We also bound empirical percentiles without listing all the
+observations. In a test hiding one counter at a time, the joint calculation
+settled 725 more of 13,416 decisions than the buckets alone. Intersecting two simpler
+bounds already settled 695 of those. We show where the extra information lies.
+\end{abstract}
+
+\panel{Did 90\% finish within 5\,ms?}
+A public Grafana histogram recorded 8,448 requests \cite{prom}. We hid
+the 5\,ms counter. The next counter reports 8,438 requests within 10\,ms.
+How many of these could have taken more than 5\,ms? The reported total
+of 4.392037351999989 seconds limits the number of slow requests. Those ten
+requests above 10\,ms have already spent part of that total.
+
+\begin{center}
+\begin{tikzpicture}[x=0.008cm,y=.79cm,font=\small]
+\foreach \y/\a/\b/\t/\s in {2/7350/8438/{Buckets}/{0--8,438},1/7570/8448/{Total}/{7,570--8,448},0/7621/8438/{Together}/{7,621--8,438}}{
+ \draw[black!18] (7350,\y)--(8448,\y);
+ \draw[sea,line width=4pt,line cap=round] (\a,\y)--(\b,\y);
+ \node[anchor=east] at (7250,\y){\t};
+ \node[anchor=west] at (8490,\y){\s};
+}
+\draw[thick,sea,<-] (7280,2)--(7360,2);
+\draw[rust,thin,dashed] (7604,-.43)--(7604,2.42);
+\node[rust,anchor=south west] at (7604,2.42){90\% requires 7,604};
+\node[anchor=north] at (7350,-.34){7,350};
+\node[anchor=north] at (8448,-.34){8,448};
+\node[anchor=north] at (7900,-.34){possible successes};
+\end{tikzpicture}
+\end{center}
+
+\noindent The other counters place three requests above 10 and up to 25\,ms,
+three above 25 and up to 50\,ms, and four above 50 and up to 100\,ms.
+Together they consume more than $3(10)+3(25)+4(50)=305$\,ms.
+Less than 4,088\,ms remains, even allowing for rounding. At most 817 of
+the first 8,438 requests could have exceeded 5\,ms. At least
+$8{,}438-817=7{,}621$ met the deadline. The hidden count was \textbf{8,429}.
+
+\panel{What changed?}
+A count allowed by the buckets might also be allowed by the total, yet each
+answer can require a different population. Here the two intervals overlap
+below the target. Requiring one population to explain both measurements
+certifies the 90\% goal. The same evidence leaves the 95\% goal open.
+Uniformly spreading 8,438 events over the first 10\,ms would predict just
+4,219 successes. That estimate would give the wrong decision even at 90\%.
+The use of the reported total here assumes the recording conditions on page four.
+
+\newpage
+\tagline{01 \quad / \quad A SINGLE HISTOGRAM}
+\head{A budget for slow requests}
+
+Nonnegative real observations occupy bins $[0,b_1],(b_1,b_2],\ldots,(b_m,\infty)$.
+With no finite cut, use $[0,\infty)$. Subtracting consecutive cumulative counts
+gives the bin sizes. The true total belongs to $[A,B]$ with $0\le A\le B<\infty$.
+Call the sum of all lower endpoints, repeated according to occupancy, $L$.
+Let $U$ sum the finite upper endpoints, omitting the final unbounded bin. Empty
+bins contribute zero.
+
+\begin{lemma}
+The histogram is feasible exactly when $L\le B$, strictly if any occupied bin has
+an open lower end, and either $U\ge A$ or the unbounded bin is occupied.
+\end{lemma}
+\begin{proof}
+The conditions are necessary by addition. Cap an occupied unbounded bin strictly
+above both $B$ and its lower end. Write $a_i,b_i$ for the resulting endpoints.
+Use the greatest allowed total $S=\min(B,\sum_i b_i)$. If $S=L$, feasibility
+requires all minima to be included and we take them. Otherwise assign
+$x_i=a_i+\theta(b_i-a_i)$ with $\theta=(S-L)/(\sum_i b_i-L)\in(0,1]$.
+This realizes the total and respects every strict endpoint.
+\end{proof}
+
+\begin{theorem}
+Suppose a cutoff $t\ge0$ lies inside a bin of mass $m'$ (the number of
+observations), with lower end $\ell$ and upper end $r$. Take $\ell<t<r$, allowing
+$t=\ell=0<r$ in the first bin. At a recorded edge, including zero, use the
+counter directly. Of those $m'$ events in a split bin,
+exactly $g$ may be at or below $t$ if and only if $g\in\{0,\ldots,m'\}$ and
+the following tests hold, given feasibility of the original histogram.
+\begin{enumerate}
+\item If $g<m'$, then $(m'-g)(t-\ell)<B-L$.
+\item For a finite upper end and no occupied unbounded bin,
+$g(r-t)\le U-A$.
+\item If the split bin is unbounded and $g=m'$, require $U+m't\ge A$.
+\end{enumerate}
+Add the known count of earlier bins to both extremal $g$ values.
+\end{theorem}
+\begin{proof}
+Split the bin at $t$. The $m'-g$ misses lie in $(t,r]$. The new infimum is
+$L+(m'-g)(t-\ell)$. Any miss forces the total strictly above it. If the upper
+end is finite, the $g$ hits reduce the finite maximum by $g(r-t)$.
+An occupied unbounded bin absorbs arbitrary surplus unless all its events must
+hit. The lemma gives both directions, including $t=\ell=0<r$ in the first bin.
+\end{proof}
+
+\panel{Implementation.}
+At a recorded boundary return its count after consistency checks. An empty split bin
+also fixes the answer. With $t>\ell$ the maximum number of misses is bounded by
+$\lceil(B-L)/(t-\ell)\rceil-1$, clipped to $[0,m']$.
+When $t=\ell=0$, any miss requires positive slack.
+Both inequalities are monotone in $g$. Every integer between the endpoints is
+attainable in the real model. A discrete clock can rule out some witnesses.
+
+\panel{Why strictness matters.}
+Two requests have an exact total of one second. With $t=1$ and no finite
+boundary, even one miss would require more than one second. Allow the total
+to exceed one by any $\varepsilon>0$ and the pair $0,1+\varepsilon$ permits
+a miss. A bound for uncertain measurements can differ by a whole request.
+
+\newpage
+\tagline{02 \quad / \quad RANKS AND DISJOINT GROUPS}
+\head{How much could p99 move?}
+
+Use the empirical nearest rank $k=\lceil pn\rceil$ for $0<p\le 1$ and $n>0$.
+The retained cumulative counts locate its bin. Within that bin of size $m'$,
+let $j$ be the position, starting at one. Sorted observations on either side
+of $j$ impose two simple constraints. Assume the original histogram is feasible.
+
+\begin{theorem}
+The supremum of the value at local rank $j$ is
+\[
+ h_j=\min\!\left(r,\ \ell+\frac{B-L}{m'-j+1}\right).
+\]
+For a finite bin with no occupied unbounded tail, the infimum is
+\[
+ l_j=\max\!\left(\ell,\ r-\frac{U-A}{j}\right).
+\]
+With an occupied unbounded tail the infimum is $\ell$, except at the very
+last rank of that tail, where it is $\max(\ell,(A-U)/m')$.
+\end{theorem}
+\begin{proof}
+If the value is $y$, the last $m'-j+1$ in the bin must each consume at least
+$y-\ell$ above their lower endpoints. Similarly, the first $j$ must each
+give up at least $r-y$ below a finite maximum. With an unbounded tail,
+one observation after the rank can absorb all remaining mass. At the final
+rank their maximum must cover the residual mean. To see sharpness, apply the
+threshold theorem within this bin. The least cutoff forcing at least $j$
+hits is $h_j$ if finite. Otherwise no finite cutoff forces that many.
+The infimum of cutoffs permitting at least $j$ hits is $l_j$.
+Tied observations can cross together. A limit need not be attained.
+\end{proof}
+
+\panel{Two observations.}
+With only a total of 1.5 seconds, the larger duration ranges from 0.75
+to 1.5 seconds. Equality at the bottom requires two equal durations, while
+the top requires a zero. A measured count of one at 0.75 seconds would
+exclude equality at the bottom without changing the infimum.
+
+\panel{Pooling.}
+For disjoint populations, add the count intervals at a threshold. If the feasible
+sets form a Cartesian product, both extremes are simultaneously attainable across
+groups. Equivalently, the lower and upper rank limits are the $k$th smallest
+elements of the unions of their respective local limit lists. To justify this
+without assuming simultaneous attainment inside one group, look just above or
+below a candidate value. Each group need only maximize or minimize its count at
+that one cutoff. Adding those extrema gives the result, with limits resolving ties.
+
+\panel{Virtual lists.}
+For a common bin grid we select only inside the pooled rank's bin. Each contributing
+group supplies a sorted list via the formulas above. Pick a weighted median of the
+list midpoints, weighting each by its remaining length. Binary searches count
+entries strictly below and at most the pivot. Return the pivot if the desired
+rank is among its ties. Otherwise discard the impossible side, including ties.
+At least half the weight has its midpoint on the discarded side or at the pivot,
+so at least a quarter of all remaining entries vanish. With $s$ active lists
+this uses $O(s\log^2(n+1))$ rational comparisons and $O(s)$ working storage after
+preparation. We use a straightforward selector in this classical setting
+\cite{select}. Bit costs depend on the operands.
+
+\newpage
+\tagline{03 \quad / \quad ARCHIVE SEMANTICS}
+\head{Where the guarantee stops}
+
+\panel{The unit of measurement.}
+We analyze the nonnegative values passed to the recorder, expressed in a common
+unit, with inclusive upper cutoffs and exact counts. Suppose that decoding recovers
+the original binary64 cutoffs and reported sum exactly. Take the input binary64
+durations as real values. Converting a different clock format, quantizing
+transmission, merging incompatible buckets or estimating sums upstream would
+require additional bounds.
+
+\panel{Addition.}
+Let $u=2^{-53}$ and assume nearest rounding, gradual underflow, finite
+intermediates and no overflow. Each ordinary binary64 addition of nonnegative
+inputs has relative error bounded by $u$. An exact sum in the subnormal range is
+representable since its operands are multiples of the smallest subnormal.
+For $n<2^{53}$ set $f=1-\max(n-1,0)u$. If $S$ is the reported sum, then the true total $T$
+obeys
+\[
+                         fS \le T \le S/f .
+\]
+For one addition the computed value is at least $1-u$ times the true value and
+the reverse inequality also holds with that factor, since
+$(1-u)(1+u)\le 1$. Adding two nonnegative enclosures preserves the smaller
+factor. Composing them multiplies factors. Induct on the addition tree and use
+$(1-mu)(1-u)\ge 1-(m+1)u$. At most $n-1$ nontrivial binary additions suffice
+for a nonempty sum from zero. For one event the sum is exact. This elementary argument
+belongs to standard summation analysis \cite{higham}.
+
+\panel{Windows.}
+Suppose a running sum advances from $a$ to $b$ in $k<2^{53}$ additions.
+The earlier total can have a large error, but the accumulator starts this
+block at exactly $a$. With $X$ the true sum of the new durations, apply
+the same argument to $a+X$. Put $g=1-ku>0$ and subtract $a$ exactly to obtain
+\[
+                     \max(0,gb-a) \le X \le b/g-a .
+\]
+When $a=0$ and $k>0$, use $k-1$ instead since the first addition is exact.
+Each rounded partial sum is at most $b$. If $h$ is the gap from $b$ to its
+successor, each absolute error is at most $h/2$. Intersect the interval above
+with $[b-a-kh/2,b-a+kh/2]$, again omitting an exact first step.
+For one new event we can narrow the interval further. Its duration plus $a$
+must lie between the midpoints on either side of $b$. Subtract $a$ and
+keep the binary64 inputs in that interval, allowing either rounding direction
+on a tie. At the largest finite value use the gap to $2^{1024}$ on the right.
+
+\panel{Dependence.}
+Intersect the bounds from adjacent blocks with those from the two endpoints.
+They can still be conservative since real-valued witnesses need not reproduce
+the rounded operations. Reject falling bin counts or sums. A hidden reset or
+regrouping can escape these checks. Verify continuity and disjoint replicas.
+
+\panel{Engineering.}
+The Go implementation accumulates binary endpoints as integers times powers of
+two. Cross products and integer division handle comparisons before the final
+rational reduction. Counts use unsigned 64-bit storage with checked pooling.
+There is a separate empty result. Exported floating-point endpoints round
+outward. The exact rank bounds remain rational. A reader without a verified sum
+contract should use the count-only default or provide an external enclosure.
+
+\newpage
+\tagline{04 \quad / \quad WITHHELD COUNTERS}
+\head{How much did the joint test add?}
+
+On 20 December 2026 we took 284 classic latency histograms from the
+Grafana and Prometheus demos and the VictoriaMetrics playground.
+For each finite boundary in turn we hid its cumulative count. We asked
+whether at least 90\%, 95\%, 99\% or 99.9\% finished by this deadline.
+With 3,354 boundaries this gives 13,416 questions. The hidden count gives
+the answer. A method settles a question only if every count it allows
+gives the same answer. All four methods retain the event count.
+
+\begin{center}
+\begin{tabular}{lrr}\toprule
+ & All questions & Nonempty merged bin\\
+Inputs & of 13,416 & of 2,720\\\midrule
+Remaining buckets & 12,036 & 1,340\\
+Reported total & 11,218 & 1,365\\
+Intersection of these ranges & 12,731 & 2,035\\
+One population fitting both & \textbf{12,761} & \textbf{2,065}\\\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent No definite answer contradicted a hidden count. Each of the
+2,674 empty merged bins already gave the count exactly. On the 680 other
+cuts, the joint method found only 131 exact counts. It still settled 2,065
+questions. Of its 30 extra decisions over intersection, ten came at the first
+boundary and twenty at interior boundaries. Using the wider sum interval
+$[0.999S,S/0.999]$ left the verdicts unchanged.
+
+\panel{Comparison with interpolation.}
+Spread the mass of the merged bin uniformly between its finite endpoints,
+using zero at the start. For an unbounded bin retain the preceding count.
+Compare the fractional estimate to the required integer $\lceil pn\rceil$.
+This rule erred 1,083 times, including two false passes. Of those errors, 859
+were at the first boundary. The joint bounds settled 677 of the errors and
+left 406 unanswered. They also left 249 correctly estimated cases open.
+Comparing the interpolated fraction directly to $p$ instead gives 1,072
+errors, including three false passes.
+
+\panel{A different workload.}
+On 27 further histograms from a PromLabs simulator, the joint method settled
+2,502 of 2,700 questions versus 2,493 for intersection. It settled none
+of the 96 errors of the first interpolation rule. The demos include generated
+traffic, overlapping services and many cuts per histogram. The four questions
+on one cut share a count. These comparisons describe the recorded cases.
+They cannot predict a benefit at a new site or establish how a producer adds
+durations. Audit that contract separately before using the reported sum.
+
+\newpage
+\tagline{05 \quad / \quad REPRODUCTION}
+\head{Check one decision before trusting a study}
+
+\panel{What to keep.}
+Record a bucket at a recurring deadline. For an unplanned question, preserve
+the counts, boundaries, units, total and evidence of how they were collected.
+Two requests totaling 1.5 seconds might each take 0.75 seconds. They might
+instead take 0.25 and 1.25. Only the first pair both finish within a second.
+A reading between the requests can distinguish these possibilities.
+
+\panel{What can be reproduced.}
+The \href{https://github.com/btw-research/bucketbracket}{companion repository}
+includes the reduced Grafana input from page one. The script
+\file{experiments/holdout.py} removes each finite boundary from this example
+and four artificial histograms. It compares a separate rational calculation
+with the Go program and checks populations attaining both count endpoints.
+The table \file{evidence/decisions.csv} records every cut from the demos and
+simulator. Use \file{experiments/summarize.py} to recount the comparisons
+on page five. Raw service telemetry is omitted. The table alone cannot
+reconstruct the underlying histograms.
+
+\panel{What is proved.}
+The Lean 4 development in \file{formal/BucketBracket.lean} checks the
+interval criterion, strict miss and inclusive hit inequalities, local rank
+bounds, pooling implications and addition-tree enclosure under explicit
+hypotheses. The proof excludes the collector, the Go code, the virtual
+selector and the empirical comparison. A separate Go test checks 628,880
+feasibility decisions and 105,823 real-model witnesses.
+
+\panel{Prior work.}
+Sharp bounds given partial moments are classical \cite{moments}.
+We combine interval arithmetic with strict edges, integer counts, ordered
+selection and cumulative sum semantics. Nick Oak directed this work.
+OpenAI Codex assisted with research, proofs, software, experiments and writing.
+This technical note has not been peer reviewed. Original text and figures
+are licensed under \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0}.
+
+\begingroup
+\small\raggedright
+\begin{thebibliography}{9}
+\setlength{\itemsep}{3pt}
+\bibitem{moments} D. Bertsimas and I. Popescu.
+\doi{10.1137/S1052623401399903}{Optimal inequalities in probability theory}.
+\emph{SIAM J. Optim.} 15, 2005.
+\bibitem{select} G. N. Frederickson and D. B. Johnson.
+\doi{10.1016/0022-0000(82)90048-4}{The complexity of selection and ranking in $X+Y$ and matrices with sorted columns}.
+\emph{J. Comput. Syst. Sci.} 24, 1982.
+\bibitem{higham} N. J. Higham. \doi{10.1137/0914050}{The accuracy of floating point summation}.
+\emph{SIAM J. Sci. Comput.} 14, 1993.
+\bibitem{prom} Prometheus Authors. \href{https://prometheus.io/docs/practices/histograms/}{Histograms and summaries}
+and \href{https://github.com/prometheus/demo-site}{public demo site}. Snapshots 20 December 2026.
+\end{thebibliography}
+\endgroup
+\end{document}

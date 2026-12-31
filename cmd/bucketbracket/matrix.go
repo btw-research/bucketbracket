@@ -40,7 +40,7 @@ type group struct {
 
 func (o options) readMatrix(enc *json.Encoder, metric string, raw []byte) error {
 	var response response
-	if e := json.Unmarshal(raw, &response); e != nil {
+	if e := decodeInput(raw, "matrix", &response); e != nil {
 		return e
 	}
 	if response.Status != "success" || response.Data.Type != "matrix" || len(response.Warnings) > 0 || len(response.Infos) > 0 {
@@ -132,6 +132,14 @@ func (o options) readMatrix(enc *json.Encoder, metric string, raw []byte) error 
 	return nil
 }
 
+func timestamp(s string) *big.Rat {
+	if _, e := decimal(s); e != nil {
+		return nil
+	}
+	r, _ := new(big.Rat).SetString(s)
+	return r
+}
+
 func times(s series) ([]json.Number, error) {
 	t := make([]json.Number, len(s.Values))
 	var previous *big.Rat
@@ -140,11 +148,11 @@ func times(s series) ([]json.Number, error) {
 			return nil, errors.New("expected timestamp-value pair")
 		}
 		k := string(v[0])
-		if _, e := decimal(k); e != nil {
+		next := timestamp(k)
+		if next == nil {
 			return nil, errors.New("invalid timestamp")
 		}
-		next, ok := new(big.Rat).SetString(k)
-		if !ok || previous != nil && previous.Cmp(next) >= 0 {
+		if previous != nil && previous.Cmp(next) >= 0 {
 			return nil, errors.New("timestamps must be strictly increasing")
 		}
 		previous = next
@@ -153,12 +161,21 @@ func times(s series) ([]json.Number, error) {
 	return t, nil
 }
 
+func sameTimestamp(raw json.RawMessage, count json.Number) bool {
+	// times already validated the count token. Parse only differing spellings.
+	if string(raw) == count.String() {
+		return true
+	}
+	x, y := timestamp(string(raw)), timestamp(count.String())
+	return x != nil && y != nil && x.Cmp(y) == 0
+}
+
 func aligned(s series, t []json.Number, fn func(int, string) error) error {
 	if len(s.Values) != len(t) {
 		return errors.New("unequal sample counts")
 	}
 	for j, v := range s.Values {
-		if len(v) != 2 || string(v[0]) != t[j].String() {
+		if len(v) != 2 || !sameTimestamp(v[0], t[j]) {
 			return fmt.Errorf("sample %d: timestamps differ", j)
 		}
 		var x string

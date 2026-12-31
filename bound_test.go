@@ -261,6 +261,21 @@ func TestErrors(t *testing.T) {
 	}
 }
 
+func TestRecordedZero(t *testing.T) {
+	// A recorded boundary at zero counts exact zeros. With only the
+	// second boundary, both (0,1) and (0.5,0.5) explain the data.
+	s := Snapshot{Boundaries: []float64{0, 2}, Cumulative: []uint64{1, 2}, Count: 2}
+	r, err := s.WithTotal(0, exact(1), exact(1))
+	if err != nil || r != (Range{1, 1, 2}) {
+		t.Fatal(r, err)
+	}
+	s.Boundaries, s.Cumulative = s.Boundaries[1:], s.Cumulative[1:]
+	r, err = s.WithTotal(0, exact(1), exact(1))
+	if err != nil || r != (Range{0, 1, 2}) {
+		t.Fatal(r, err)
+	}
+}
+
 func TestRationalEquality(t *testing.T) {
 	s := Snapshot{Count: 3}
 	// Two misses at a cut of 2 would consume strictly more than 4.
@@ -313,5 +328,112 @@ func TestRange(t *testing.T) {
 	}
 	if v, e := p.AtLeast(2, 3); e != nil || v != Unknown {
 		t.Fatal(v, e)
+	}
+}
+func TestDeadlineWithEarlierBucket(t *testing.T) {
+	s := Snapshot{Boundaries: []float64{1, 8}, Cumulative: []uint64{1, 4}, Count: 4}
+	for _, tc := range []struct {
+		upper float64
+		want  uint64
+	}{
+		{7, 3}, {7.75, 2},
+	} {
+		lo, hi := exact(7), exact(tc.upper)
+		r, err := s.WithTotal(3, lo, hi)
+		if err != nil || r != (Range{tc.want, 4, 4}) {
+			t.Fatal(tc, r, err)
+		}
+	}
+	a, b := exact(7), exact(7.75)
+	validate(t, s, 3, a, a, 3, []Atom{{1, exact(0)}, {2, exact(1.5)}, {1, exact(4)}})
+	validate(t, s, 3, a, a, 4, []Atom{{1, exact(0)}, {2, exact(2)}, {1, exact(3)}})
+	validate(t, s, 3, a, b, 2, []Atom{{1, exact(0)}, {1, exact(1.25)}, {2, exact(3.25)}})
+}
+
+func TestRunningSum(t *testing.T) {
+	first := Snapshot{Count: 1, Sum: 1}
+	next := Snapshot{Count: 2, Sum: math.Nextafter(1, 0)}
+	// Enclosures touch, but a running total cannot decrease.
+	if _, e := next.Since(first, 0, Binary64); e == nil {
+		t.Fatal("accepted a decreasing running sum")
+	}
+	samples := []Snapshot{first, next, {Count: 3, Sum: 2}}
+	var pool Pool
+	if _, e := Window(samples, 0, Binary64); e == nil {
+		t.Fatal("accepted a decrease between valid endpoints")
+	}
+	if _, e := WindowQuantile(samples, 1, 2, Binary64); e == nil {
+		t.Fatal("quantile accepted a decreasing running sum")
+	}
+	if e := pool.AddWindow(samples, Binary64); e == nil || pool.Count() != 0 {
+		t.Fatal("invalid history added to pool")
+	}
+	if _, e := next.Since(first, 0, CountsOnly); e != nil {
+		t.Fatal(e)
+	}
+	next.Sum = 1
+	if _, e := next.Since(first, 0, Binary64); e != nil {
+		t.Fatal("a new observation can leave the sum unchanged", e)
+	}
+	change := Snapshot{Count: 2, Sum: math.Nextafter(1, 2)}
+	if _, e := change.Since(next, 0, Binary64); e == nil {
+		t.Fatal("sum changed while count stayed constant")
+	}
+	if _, e := next.Since(next, 0, Binary64); e != nil {
+		t.Fatal("identical consecutive readings", e)
+	}
+}
+func TestAllLate(t *testing.T) {
+	s := Snapshot{Boundaries: []float64{10}, Cumulative: []uint64{4}, Count: 4}
+	for good := uint64(0); good <= 4; good++ {
+		lower, upper := 4*(4-good), 4*good+10*(4-good)
+		for twice := uint64(0); twice <= 82; twice++ {
+			total := big.NewRat(int64(twice), 2)
+			_, err := s.Witness(4, total, total, good)
+			want := (good == 4 || twice > 2*lower) && twice <= 2*upper
+			if (err == nil) != want {
+				t.Fatal(good, total, want, err)
+			}
+		}
+	}
+	r, err := s.WithTotal(4, exact(17), exact(17))
+	if err != nil || r != (Range{0, 3, 4}) {
+		t.Fatal(r, err)
+	}
+}
+func TestPossibleTotal(t *testing.T) {
+	for _, tc := range []struct {
+		s    Snapshot
+		low  int64
+		high int64 // -1 for unbounded
+		open bool
+	}{
+		{Snapshot{}, 0, 0, false},
+		{Snapshot{Count: 7}, 0, -1, false},
+		{Snapshot{[]float64{0}, []uint64{3}, 3, 123}, 0, 0, false},
+		{Snapshot{[]float64{0}, []uint64{2}, 3, 0}, 0, -1, true},
+		{Snapshot{[]float64{3, 7}, []uint64{4, 4}, 4, 0}, 0, 12, false},
+		{Snapshot{[]float64{3, 7}, []uint64{1, 4}, 4, 0}, 9, 24, true},
+		{Snapshot{[]float64{3, 7}, []uint64{1, 3}, 4, 0}, 13, -1, true},
+	} {
+		s := tc.s
+		got, err := s.PossibleTotal()
+		if err != nil || got.Lower.Cmp(big.NewRat(tc.low, 1)) != 0 || got.LowerOpen != tc.open {
+			t.Fatal(s, got, err)
+		}
+		if (got.Upper == nil) != (tc.high < 0) || got.Upper != nil && got.Upper.Cmp(big.NewRat(tc.high, 1)) != 0 {
+			t.Fatal(s, got)
+		}
+		for i := int64(0); i <= 60; i++ {
+			total := big.NewRat(i, 2)
+			_, err := s.WithTotal(1, total, total)
+			in := (i > 2*tc.low || i == 2*tc.low && !tc.open) && (tc.high < 0 || i <= 2*tc.high)
+			if (err == nil) != in {
+				t.Fatal(s, total, in, err)
+			}
+		}
+	}
+	if _, err := (Snapshot{Count: 1, Cumulative: []uint64{0}}).PossibleTotal(); err == nil {
+		t.Fatal("unmatched cumulative count")
 	}
 }

@@ -4,7 +4,7 @@ Copyright 2026 Nick Oak
 Software
 
 PolyForm Noncommercial License 1.0.0 applies to the original software in
-the Go and Lean files, the original configuration (.gitignore, go.mod,
+the Go, Python and Lean files, the original configuration (.gitignore, go.mod,
 formal/lakefile.toml, formal/lake-manifest.json and formal/lean-toolchain),
 the original example fixtures and code snippets wherever they appear.
 See LICENSE for the full terms.
@@ -27,8 +27,9 @@ Keep private information out of the public issue.
 
 Exposition
 
-Original writing and figures in README.md, AGENTS.md, METHOD.md and formal/README.md
-are available under Creative Commons Attribution 4.0 International
+Original writing, figures and decision tables in the guides, evidence and
+paper (including the LaTeX source and PDF) are available under
+Creative Commons Attribution 4.0 International
 (CC BY 4.0). You may share and adapt them, including commercially.
 Credit Nick Oak, retain the supplied attribution and license information,
 link to the source and license, and indicate any changes. Code snippets
@@ -46,9 +47,23 @@ credits prior work on moment inequalities, ordered selection and rounding.
 The worked measurement in examples/hidden.jsonl and its discussion and
 tests use aggregate counter values observed from Grafana on the public
 Prometheus demo site on 20 December 2026. See METHOD.md for provenance.
-The licensor claims no rights in the underlying measurements.
+The same reduced example appears in examples/complete.jsonl.
 
-Go and its standard library, Lean, Lake, mathlib and the dependencies
+The synthetic long-counter example and evidence/increments.csv use
+constructed data. The hidden-counter study in evidence/ uses public
+histograms recorded on 20 December 2026. The comparison credits the Grafana and Prometheus
+demos, the VictoriaMetrics playground with the OpenTelemetry demo services,
+and the PromLabs training simulator. Their projects are documented at
+https://github.com/prometheus/demo-site
+https://docs.victoriametrics.com/playgrounds/vmanomaly/
+https://opentelemetry.io/docs/demo/services/
+https://github.com/juliusv/prometheus_demo_service
+
+The licensor claims no rights in the underlying measurements. The
+decision table contains calculated outcomes, excluding the original
+telemetry, endpoints of individual requests and label sets.
+
+Go, Python, their standard libraries, TeX, Lean, Lake, mathlib and the dependencies
 identified by formal/lake-manifest.json retain their own licenses.
 The repository contains dependency references, with no bundled copies
 of those packages.

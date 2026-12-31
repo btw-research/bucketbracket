@@ -376,4 +376,29 @@ theorem rank_lower (s : Finset ι) (used : s.Nonempty) (x b : ι → ℝ)
     exact le_sub_iff_add_le'.mpr mass
   linarith only [h]
 
+/-- The next block of additions starts from the stored value a. The
+true total x of just the new observations excludes that starting value. -/
+theorem increment_interval {u a x b : ℝ} {n N : ℕ}
+    (tree : Tree u n (a+x) b) (hx : 0 ≤ x)
+    (le : n ≤ N) (hu : 0 ≤ u) (hu1 : u ≤ 1) (small : N*u < 1) :
+    max 0 ((1-N*u)*b - a) ≤ x ∧ x ≤ b/(1-N*u) - a := by
+  obtain ⟨lo, hi⟩ := reported_interval tree le hu hu1 small
+  exact ⟨max_le hx (by linarith), by linarith⟩
+
+/-- A block starts at a stored value. Each addition makes an error
+of at most e, measured in the same units as the observations. -/
+inductive Block (a e : ℝ) : ℕ → ℝ → ℝ → Prop where
+  | start : Block a e 0 0 a
+  | step {n : ℕ} {x y d z : ℝ} (prev : Block a e n x y)
+      (lo : y+d-e ≤ z) (hi : z ≤ y+d+e) :
+      Block a e (n+1) (x+d) z
+
+theorem block_interval {a e x b : ℝ} {k : ℕ} (run : Block a e k x b) :
+    b-a-k*e ≤ x ∧ x ≤ b-a+k*e := by
+  induction run with
+  | start => simp
+  | step prev lo hi ih =>
+    push_cast
+    constructor <;> linarith [ih.1, ih.2]
+
 end BucketBracket

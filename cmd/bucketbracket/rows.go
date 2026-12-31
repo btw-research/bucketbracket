@@ -76,7 +76,7 @@ func (o options) readSnapshots(enc *json.Encoder, raw []byte) error {
 
 func (o options) one(line []byte) (result, error) {
 	var src row
-	if e := json.Unmarshal(line, &src); e != nil {
+	if e := decodeInput(line, "snapshot", &src); e != nil {
 		return result{}, e
 	}
 	n := len(src.Bounds)

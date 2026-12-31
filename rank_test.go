@@ -53,17 +53,14 @@ func TestRankDual(t *testing.T) {
 		for m := rng.Intn(12) + 1; m > 0; m-- {
 			observe(&s, float64(rng.Intn(11))/2)
 		}
-		a, e := s.with(binary(s.Sum), binary(s.Sum))
-		if e != nil {
-			t.Fatal(e)
-		}
+		total := exact(s.Sum)
 		for j := uint64(1); j <= s.Count; j++ {
-			q, e := a.quantile(j, s.Count)
+			q, e := s.QuantileWithTotal(j, s.Count, total, total)
 			if e != nil || q.Rank != j {
 				t.Fatal(q, e)
 			}
 			for cut := 0.; cut <= 8; cut += .25 {
-				r, e := a.at(cut)
+				r, e := s.WithTotal(cut, total, total)
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -151,5 +148,26 @@ func TestRankEdges(t *testing.T) {
 	lo, hi := (Quantile{1, 1, x, x}).Float64()
 	if lo != math.MaxFloat64 || !math.IsInf(hi, 1) {
 		t.Fatal(lo, hi)
+	}
+}
+func TestRankInterval(t *testing.T) {
+	s := Snapshot{Count: 5, Boundaries: []float64{2, 9}, Cumulative: []uint64{2, 5}}
+	lo, hi := big.NewRat(59, 2), exact(31)
+	q, err := s.QuantileWithTotal(1, 2, lo, hi)
+	if err != nil || q.Rank != 3 || q.Lower.Cmp(big.NewRat(15, 2)) != 0 || q.Upper.Cmp(exact(9)) != 0 {
+		t.Fatal(q, err)
+	}
+	// Each duration can be at most its bin ceiling, totaling 31.
+	for _, ends := range [][2]*big.Rat{{exact(32), exact(32)}, {hi, lo}, {nil, hi}, {lo, nil}} {
+		if _, err := s.QuantileWithTotal(1, 2, ends[0], ends[1]); err == nil {
+			t.Fatal(ends)
+		}
+	}
+	q, err = s.QuantileWithTotal(1, 2, nil, nil)
+	if err != nil || q.Lower.Cmp(exact(2)) != 0 || q.Upper.Cmp(exact(9)) != 0 {
+		t.Fatal(q, err)
+	}
+	if _, err := s.QuantileWithTotal(0, 2, lo, hi); err == nil {
+		t.Fatal("zero rank")
 	}
 }

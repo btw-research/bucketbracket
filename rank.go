@@ -48,6 +48,18 @@ func (s Snapshot) Quantile(p, q uint64, mode Mode) (Quantile, error) {
 	return a.quantile(p, q)
 }
 
+// QuantileWithTotal bounds the same nearest rank as Quantile, given a
+// closed interval for the true total as in WithTotal. Use equal rational
+// endpoints for an exact measurement. Sum is ignored. A lower endpoint
+// can be an infimum. Call WithTotal to decide equality at a threshold.
+func (s Snapshot) QuantileWithTotal(p, q uint64, lo, hi *big.Rat) (Quantile, error) {
+	a, e := s.with(fromRat(lo), fromRat(hi))
+	if e != nil {
+		return Quantile{}, e
+	}
+	return a.quantile(p, q)
+}
+
 func rank(n, p, q uint64) (uint64, error) {
 	if p == 0 || p > q {
 		return 0, errors.New("quantile must be in (0,1]")

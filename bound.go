@@ -7,6 +7,29 @@ import (
 
 var incompatible = errors.New("sum and histogram are incompatible")
 
+// TotalRange is the interval of possible sums for one histogram of
+// nonnegative reals. LowerOpen excludes equality at Lower. A nil Upper
+// means there is no finite upper limit. A finite Upper is included.
+type TotalRange struct {
+	Lower, Upper *big.Rat
+	LowerOpen    bool
+}
+
+// PossibleTotal uses the cumulative counts and ignores Sum. It returns
+// [0,0] for an empty histogram. Every total in the interval is attainable
+// in the real model. A discrete recorder may impose further restrictions.
+func (s Snapshot) PossibleTotal() (TotalRange, error) {
+	if err := s.check(); err != nil {
+		return TotalRange{}, err
+	}
+	lo, hi, tail, open := s.support()
+	total := TotalRange{Lower: lo.rat(), LowerOpen: open}
+	if !tail {
+		total.Upper = hi.rat()
+	}
+	return total, nil
+}
+
 // WithTotal bounds the number at or below t given a closed interval
 // [lo,hi] for the true sum of the observations. Sum is ignored.
 // Two nil pointers mean no information about the sum.

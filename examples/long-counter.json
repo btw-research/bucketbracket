@@ -1,0 +1,16 @@
+{
+  "status": "success",
+  "data": {
+    "resultType": "matrix",
+    "result": [
+      {
+        "metric": {"__name__": "duration_seconds_count"},
+        "values": [[0, "100000000"], [15, "100000001"]]
+      },
+      {
+        "metric": {"__name__": "duration_seconds_sum"},
+        "values": [[0, "1000000"], [15, "1000000.0049"]]
+      }
+    ]
+  }
+}

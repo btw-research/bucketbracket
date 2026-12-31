@@ -1,0 +1,5 @@
+{"id":"grafana-5ms","bounds":["0.005","0.01","0.025","0.05","0.1","+Inf"],"cumulative":[8429,8438,8441,8444,8448,8448],"count":8448,"sum_text":"4.392037351999989"}
+{"id":"two-requests","bounds":["0.5","1","1.25","+Inf"],"cumulative":[1,1,2,2],"count":2,"sum_text":"1.5"}
+{"id":"zero","bounds":["0","1","+Inf"],"cumulative":[4,4,4],"count":4,"sum_text":"0"}
+{"id":"tail","bounds":["1","3","+Inf"],"cumulative":[1,2,3],"count":3,"sum_text":"8"}
+{"id":"singleton","bounds":["0.5","1","+Inf"],"cumulative":[0,1,1],"count":1,"sum_text":"1"}

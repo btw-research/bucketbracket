@@ -11,6 +11,8 @@
 | [`pooled` through `rank_possible`](BucketBracket.lean#L208) | Adding group bounds is safe. Joint attainability needs local extrema and freedom to choose group populations together. |
 | [`Tree` through `reported_interval`](BucketBracket.lean#L296) | An addition tree satisfies the sum enclosure given the per-operation error hypothesis and a bound on the number of additions. |
 | [`since`](BucketBracket.lean#L337) | Subtracting the two sum intervals and clamping the lower endpoint at zero retains a nonnegative increment. |
+| [`increment_interval`](BucketBracket.lean#L381) | Subtracting the exact starting accumulator from the enclosure for the new block bounds the sum of just the new observations. |
+| [`block_interval`](BucketBracket.lean#L396) | An absolute error limit per addition gives an enclosure for the new total by summing the errors. The spacing bound is a separate arithmetic hypothesis. |
 | [`rank_upper`, `rank_lower`](BucketBracket.lean#L346) | A sorted suffix or prefix in a bin gives a one-sided bound on a rank value. |
 
 ## Rebuild
@@ -24,6 +26,6 @@ lake build
 lake env lean Audit.lean
 ```
 
-[Audit.lean](Audit.lean) prints the axioms used by 25 named declarations. The expected dependencies are drawn from `propext`, `Classical.choice` and `Quot.sound`. A dependency on `sorryAx` would indicate a proof gap.
+[Audit.lean](Audit.lean) prints the axioms used by 27 named declarations. The expected dependencies are drawn from `propext`, `Classical.choice` and `Quot.sound`. A dependency on `sorryAx` would indicate a proof gap.
 
-The model assumes its measurements and arithmetic hypotheses. The producer, processor settings, parser, Go code, selection algorithm and empirical comparison are outside this formalization. [Go checks](../README.md#reproduce-the-checks) exercise the implementation separately.
+The model assumes its measurements and arithmetic hypotheses. The single-addition midpoint refinement, producer, processor settings, parser, Go code, selection algorithm and empirical comparison are outside this formalization. [Go checks](../README.md#reproduce-the-checks) exercise the implementation separately.

@@ -1,0 +1,18 @@
+Series by source ('grafana-demo', 187) ('prometheus-demo', 73) ('promlabs-demo', 27) ('victoriametrics-play', 24)
+Demo series with extra decisions 15 including extra interpolation corrections 7
+group cuts questions buckets sum_only intersection joint stress exact wrong false_pass false_fail resolved share_wrong share_fp share_fn share_resolved sum_resolved intersection_resolved false_pass_resolved extra_cuts open_failures intersection_fails joint_fails
+demo 3354 13416 12036 11218 12731 12761 12761 2805 1083 2 1081 677 1072 3 1069 674 664 664 0 15 277 30 46
+first-both 83 332 98 74 153 161 161 0 174 0 174 58 174 0 174 58 55 55 0 6 60 0 5
+first-one 186 744 31 579 601 603 603 115 685 0 685 559 685 0 685 559 558 558 0 2 28 12 13
+grafana-demo 2430 9720 8817 8261 9268 9286 9286 2119 716 1 715 442 707 2 705 440 430 430 0 9 175 20 26
+inside-both 248 992 782 355 785 788 788 0 77 2 75 2 75 2 73 2 2 2 0 2 114 0 2
+inside-one 151 604 414 340 479 496 496 16 147 0 147 58 138 1 137 55 49 49 0 5 42 16 24
+last-both 4 16 4 6 6 6 6 0 0 0 0 0 0 0 0 0 0 0 0 0 12 2 2
+last-one 8 32 11 11 11 11 11 0 0 0 0 0 0 0 0 0 0 0 0 0 21 0 0
+occupied 680 2720 1340 1365 2035 2065 2065 131 1083 2 1081 677 1072 3 1069 674 664 664 0 15 277 30 46
+occupied-first 269 1076 129 653 754 764 764 115 859 0 859 617 859 0 859 617 613 613 0 8 88 12 18
+occupied-inside 399 1596 1196 695 1264 1284 1284 16 224 2 222 60 213 3 210 57 51 51 0 7 156 16 26
+occupied-last 12 48 15 17 17 17 17 0 0 0 0 0 0 0 0 0 0 0 0 0 33 2 2
+prometheus-demo 582 2328 2013 2048 2213 2213 2213 476 281 0 281 198 279 0 279 197 198 198 0 0 32 2 2
+promlabs-demo 675 2700 2493 402 2493 2502 2502 457 96 3 93 0 96 3 93 0 0 0 0 9 99 0 9
+victoriametrics-play 342 1368 1206 909 1250 1262 1262 210 86 1 85 37 86 1 85 37 36 36 0 6 70 8 18

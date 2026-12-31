@@ -33,7 +33,7 @@ Here $0<\theta\le1$, so every open lower endpoint is respected. Adding the $x_i$
 
 ## A threshold inside a bin
 
-First check feasibility. Let the threshold $t$ split a bin with lower edge $\ell$, upper edge $r$ and $m$ events. A hit means $x\le t$, so a miss requires $x>t$. Take an integer $g$ between zero and $m$ as the proposed number of hits in this bin.
+First check feasibility. At a recorded boundary use its counter directly. This includes a counter at zero, which counts the exact zeros. For a missing edge, require $\ell<t<r$ or $t=\ell=0<r$ in the first bin. Let the threshold $t$ split a bin with lower edge $\ell$, upper edge $r$ and $m$ events. A hit means $x\le t$, so a miss requires $x>t$. Take an integer $g$ between zero and $m$ as the proposed number of hits in this bin.
 
 - **Cost of misses.** If $g<m$, the misses raise the lower sum by $(m-g)(t-\ell)$ and introduce a strict lower edge. We need $(m-g)(t-\ell)<B-L$.
 - **Cost of hits.** When $r$ is finite and the unbounded tail is empty, each hit lowers the maximum sum by $r-t$. We need $g(r-t)\le U-A$.
@@ -95,17 +95,35 @@ Adding two nonnegative enclosures preserves the smaller factor. Composing succes
 
 ## Counter histories
 
-Each earlier snapshot must count a prefix of the same population as the later snapshot. For successive sum intervals $[a,b]$ and $[c,d]$, the increment belongs to
+Each earlier snapshot must count a prefix of the same population as the later snapshot. Check the difference of every bin, including the tail. Even when all cumulative counters grow, an individual bin can shrink. A running sum of nonnegative observations cannot decrease. If the count stays unchanged, the reported sum must stay unchanged too. A reset or a change in how a scrape aggregates workers can escape these checks.
+
+**How much rounding can affect a new block of requests?** Given only two enclosures $[A_0,B_0]$ and $[A_1,B_1]$ for the real cumulative totals, their nonnegative difference lies in $[\max(0,A_1-B_0), B_1-A_0]$. Both intervals include the uncertainty of the earlier additions.
+
+In binary64 mode, [`Since`](snapshot.go) requires a stronger fact. The two readings $a,b$ show the same running accumulator before and after $k$ new observations. Call the true sum of the new observations $X$. The first input to this block is exactly $a$, however much error it already contains. Apply the [addition bound](#rounded-totals) to $a+X$ with reported value $b$. Set $m=k$ unless $a=0$ and $k>0$, in which case the first addition is exact and $m=k-1$. Write $g=1-mu$. The later count is below $2^{53}$ in binary64 mode, so $m<2^{53}$ and $g>0$. Subtracting $a$ in exact arithmetic gives
 
 $$
-[\max(0,c-b),\,d-a].
+\max(0,gb-a) \le X \le b/g-a .
 $$
 
-Compute this with exact rational arithmetic before any floating-point conversion. A fresh sum of one observation is exact. A one-event increment between two rounded prefixes can still be uncertain. Two large cumulative sums with rounding uncertainty can tell us little about a small increment. Check the difference of every bin, including the tail. Even when all cumulative counters grow, an individual bin can shrink.
+The [Lean statement](formal/BucketBracket.lean#L381) takes the new addition tree as its hypothesis. This interval lies inside the difference of cumulative intervals. The new block has at most as many rounding steps as the later prefix, and the earlier interval contains $a$. The width can still grow with the magnitude of $b$. A single request may even leave the running value unchanged.
 
-[`Window`](window.go) intersects the interval from the first and last readings with the sum of intervals from the adjacent increments. Neighboring increments share a rounded prefix. They may admit separate witnesses that cannot coexist, so these window bounds can be conservative. [`Pool.At`](pool.go) intersects each history before adding. For pooled ranks, the code intersects two global enclosures, one from endpoint differences and one from all adjacent increments.
+**Use the spacing of the final reading too.** Let $h$ be the distance from $b$ to its next larger binary64 neighbor, using $2^{1024}$ above the largest finite value. Every rounded partial sum in the block is at most $b$. The gaps on either side of every partial sum are therefore at most $h$. Each nearest rounding can change the sum by at most $h/2$. Adding these absolute errors gives
 
-Use a saved raw [instant-query matrix](https://prometheus.io/docs/prometheus/latest/querying/api/#instant-queries). Check that sample timestamps within each label group match exactly and strictly increase. Matrix counters must be exact nonnegative decimal integers below $2^{53}$. The [parser](cmd/bucketbracket/matrix.go) rejects warnings, info messages, native histograms, duplicate series and mismatched inputs for the fields it uses. The CLI ignores sum values in counts-only mode. Integer-valued rates and hidden resets can still evade checks. Verify continuity, scrape coverage and replica deduplication separately.
+$$
+b-a-mh/2 \le X \le b-a+mh/2 .
+$$
+
+Intersect this with the relative bound above. [Lean](formal/BucketBracket.lean#L396) checks how the absolute errors accumulate given the per-step limit. Adding to zero contributes no error. In [one two-request case](increment_test.go), $a=10^6$ and $b$ is the binary64 reading `1000000.0100000001`. Subtracting one full spacing from the difference leaves more than twice the 5 ms cutoff. At least one request was late, even though the relative bound alone admits two successes.
+
+**A single new request permits a tighter check.** Round-to-nearest maps $a+x$ to $b$ only if it lies between the midpoints of $b$ and its two neighboring representable numbers. In [`oneAddition`](snapshot.go) subtract $a$ from those midpoints, clamp the lower bound at zero and round each endpoint **inward** to a binary64 duration. All possible inputs already lie on this grid. Keep both ties to allow either tie direction. At the largest finite value use the spacing to $2^{1024}$ on the right. Starting from zero, the new duration is $b$ exactly.
+
+For example, after a reading of 100 seconds, adding the binary64 value for 5 ms gives `100.005`. A new reading of `100.00500000000001` requires a longer request. The relative allowance alone spans the cutoff. The [midpoint test](increment_test.go) also rejects a simultaneous increase in the 5 ms bucket. Tie conventions can make additional readings impossible. For example, take `a=1`, cutoff `1.0000000000000002` and `b=2.0000000000000004`. Adding the cutoff lands halfway between 2 and `b`. Ties to even would produce 2, forcing a miss for the observed `b`. The interval allows either tie direction, so it leaves the question open. Lean checks the relative bound, while the midpoint refinement is tested in Go.
+
+[The one-request check](evidence/README.md#small-increments-after-a-long-history) shows both the gain and its limit. If a collector reorders or regroups the prefix at each scrape, use counts alone for that history. Individual readings may still qualify for the snapshot calculation.
+
+[`Window`](window.go) intersects the interval from the first and last readings with the sum of intervals from the adjacent increments. Each block starts from the stored value at its own baseline. Histories that actually realize these readings concatenate. The bounds can still be conservative because a real-valued population in the permitted interval may never produce the recorded binary64 sum. Use the endpoint calculation to see how much was gained by keeping intermediate readings. [`Pool.At`](pool.go) intersects each history before adding. For pooled ranks, the code intersects two global enclosures, one from endpoint differences and one from all adjacent increments.
+
+Use a saved raw [instant-query matrix](https://prometheus.io/docs/prometheus/latest/querying/api/#instant-queries). Within each label group the series used must share the same strictly increasing timestamps. The parser compares their numerical values as exact rationals after checking the decimal inputs. For example, `15`, `15.0` and `1.5e1` agree. A time of `15.0000000000000001` differs even if it would round to the same binary64 number. Matrix counters must be exact nonnegative decimal integers below $2^{53}$. The [parser](cmd/bucketbracket/matrix.go) rejects warnings, info messages, native histograms, duplicate series and mismatched inputs for the fields it uses. The CLI ignores sum values in counts-only mode. Integer-valued rates and hidden resets can still evade checks. Verify continuity, scrape coverage and replica deduplication separately.
 
 ## The Grafana example
 
@@ -124,7 +142,7 @@ The reported total was `4.392037351999989` seconds. We omitted the 5 ms counter 
 
 With only the request count and the assumed binary64 sum, at least 7,570 requests met 5 ms. Accounting for the retained buckets raises the minimum to 7,621. The [comparison test](cmd/bucketbracket/main_test.go) uses the exact binary64 values represented by the decimal edges and total. It checks that all three intervals include the recorded answer, 8,429.
 
-This example was chosen to show how retaining the other boundaries can change a decision. It cannot estimate a success rate on new archives. The total's collection and transport remain assumptions. The measurement covers the recorded cumulative population. A rolling objective would require a history spanning the requested window.
+This example was chosen to show how retaining the other boundaries can change a decision. It cannot estimate a success rate on new archives. The total's collection and transport remain assumptions. The measurement covers the recorded cumulative population. A rolling objective would require a history spanning the requested window. See [all 4,029 withheld counters](evidence/README.md) for a comparison with simpler bounds, including a simulation where no erroneous interpolation was resolved.
 
 ## Prior work
 

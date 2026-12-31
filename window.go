@@ -7,8 +7,8 @@ import (
 
 // History shows what is gained by retaining intermediate scrapes. Net
 // uses the endpoints, Segments pools the adjacent disjoint differences.
-// Range is their intersection. Shared rounded prefixes can make this
-// enclosure wider than a joint solution over all rounding histories.
+// Range is their intersection. The bounds can be conservative because
+// a real-valued population need not realize a sequence of rounded sums.
 type History struct {
 	Range          Range `json:"range"`
 	Net            Range `json:"net"`
